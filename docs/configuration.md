@@ -14,6 +14,13 @@ nav_order: 2
 Configuration is done by toml config, default one is `config.toml` in working directory,
 but it can be overwritten by `INSIGHTS_RESULTS_AGGREGATOR_CONFIG_FILE` env var.
 
+ClowdApp deployments mount a ConfigMap at `/data/config.toml` and set
+`INSIGHTS_RESULTS_AGGREGATOR_CONFIG_FILE` to that path. Non-secret settings are
+OpenShift template parameters inside the file. CloudWatch credentials and the Sentry
+DSN stay `secretKeyRef` env vars and override the file. Clowder still fills Kafka,
+database, and Redis connection fields. Migration init containers cannot mount volumes,
+so they keep env configuration.
+
 Also each key in config can be overwritten by corresponding env var. For example if you have config
 
 ```toml
