@@ -41,60 +41,8 @@ objects:
             enabled: true
         podSpec:
           env:
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__ADDRESSES
-              value: "${KAFKA_BOOTSTRAP_HOST}:${KAFKA_BOOTSTRAP_PORT}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__TIMEOUT
-              value: "${KAFKA_TIMEOUT}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__TOPIC
-              value: "${INCOMING_TOPIC}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__DEAD_LETTER_QUEUE_TOPIC
-              value: ""
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__PAYLOAD_TRACKER_TOPIC
-              value: "${PAYLOAD_TRACKER_TOPIC}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__SERVICE_NAME
-              value: "${VALKEY_WRITER_SERVICE_NAME}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__GROUP
-              value: "${VALKEY_GROUP_ID}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__ENABLED
-              value: "true"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__BROKER__ENABLE_ORG_WHITELIST
-              value: "false"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__CONTENT__PATH
-              value: "/rules-content"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__SERVER__ADDRESS
-              value: ":9000"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__SERVER__API_PREFIX
-              value: "${CW_API_PREFIX}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__SERVER__API_SPEC_FILE
-              value: "/openapi/openapi.json"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__SERVER__DEBUG
-              value: "${DEBUG}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__SERVER__AUTH
-              value: "${AUTH}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__SERVER__AUTH_TYPE
-              value: "xrh"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__PROCESSING__ORG_WHITELIST_FILE
-              value: "/data/org_whitelist.csv"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__METRICS__ENABLED
-              value: "true"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__STORAGE_BACKEND__USE
-              value: "ocp_recommendations"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__OCP_RECOMMENDATIONS_STORAGE__TYPE
-              value: redis
-            - name: INSIGHTS_RESULTS_AGGREGATOR__REDIS__DATABASE
-              value: "${REDIS_DATABASE}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__REDIS__TIMEOUT_SECONDS
-              value: "${REDIS_TIMEOUT_SECONDS}"
-            - name: INSIGHTS_RESULTS_AGGREGATOR__LOGGING__LOG_LEVEL
-              value: ${LOG_LEVEL}
-            - name: INSIGHTS_RESULTS_AGGREGATOR__LOGGING__DEBUG
-              value: ${DEBUG}
-            - name: INSIGHTS_RESULTS_AGGREGATOR__LOGGING__LOGGING_TO_CLOUD_WATCH_ENABLED
-              value: ${CLOUDWATCH_ENABLED}
-            - name: INSIGHTS_RESULTS_AGGREGATOR__LOGGING__LOGGING_TO_SENTRY_ENABLED
-              value: ${SENTRY_ENABLED}
-            - name: INSIGHTS_RESULTS_AGGREGATOR__CLOUDWATCH__DEBUG
-              value: ${CLOUDWATCH_DEBUG}
+            - name: INSIGHTS_RESULTS_AGGREGATOR_CONFIG_FILE
+              value: /data/config.toml
             - name: INSIGHTS_RESULTS_AGGREGATOR__CLOUDWATCH__AWS_REGION
               valueFrom:
                 secretKeyRef:
@@ -122,11 +70,16 @@ objects:
             - name: INSIGHTS_RESULTS_AGGREGATOR__SENTRY__DSN
               valueFrom:
                 secretKeyRef:
-                  key: dsn
                   name: valkey-writer-dsn
+                  key: dsn
                   optional: true
-            - name: INSIGHTS_RESULTS_AGGREGATOR__SENTRY__ENVIRONMENT
-              value: ${ENV_NAME}
+          volumeMounts:
+            - mountPath: /data
+              name: valkey-writer-config
+          volumes:
+            - configMap:
+                name: valkey-writer-config
+              name: valkey-writer-config
           image: ${IMAGE}:${IMAGE_TAG}
           livenessProbe:
             failureThreshold: 10
@@ -183,6 +136,104 @@ objects:
         targetPort: 9000
     selector:
       pod: valkey-writer-db-writer
+- kind: ConfigMap
+  apiVersion: v1
+  metadata:
+    labels:
+      app: valkey-writer
+    name: valkey-writer-config
+  data:
+    config.toml: |-
+      [broker]
+      addresses = "${KAFKA_BOOTSTRAP_HOST}:${KAFKA_BOOTSTRAP_PORT}"
+      security_protocol = ""
+      cert_path = ""
+      sasl_mechanism = ""
+      sasl_username = ""
+      sasl_password = ""
+      topic = "${INCOMING_TOPIC}"
+      timeout = "${KAFKA_TIMEOUT}"
+      payload_tracker_topic = "${PAYLOAD_TRACKER_TOPIC}"
+      dead_letter_queue_topic = ""
+      service_name = "${VALKEY_WRITER_SERVICE_NAME}"
+      group = "${VALKEY_GROUP_ID}"
+      enabled = true
+      enable_org_allowlist = false
+      client_id = ""
+      display_message_with_wrong_structure = false
+
+      [server]
+      address = ":9000"
+      api_prefix = "${CW_API_PREFIX}"
+      api_spec_file = "/openapi/openapi.json"
+      debug = ${DEBUG}
+      auth = ${AUTH}
+      auth_type = "xrh"
+      maximum_feedback_message_length = 0
+      org_overview_limit_hours = 0
+
+      [processing]
+      org_allowlist_file = "/data/org_whitelist.csv"
+
+      [ocp_recommendations_storage]
+      db_driver = ""
+      log_sql_queries = false
+      pg_username = ""
+      pg_password = ""
+      pg_host = ""
+      pg_port = 0
+      pg_db_name = ""
+      pg_params = ""
+      type = "redis"
+
+      [dvo_recommendations_storage]
+      db_driver = ""
+      log_sql_queries = false
+      pg_username = ""
+      pg_password = ""
+      pg_host = ""
+      pg_port = 0
+      pg_db_name = ""
+      pg_params = ""
+      type = ""
+
+      [storage_backend]
+      use = "ocp_recommendations"
+
+      [redis]
+      database = ${REDIS_DATABASE}
+      endpoint = ""
+      password = ""
+      username = ""
+      timeout_seconds = ${REDIS_TIMEOUT_SECONDS}
+      use_tls = false
+
+      [content]
+      path = "/rules-content"
+
+      [logging]
+      debug = ${DEBUG}
+      use_stderr = false
+      log_level = "${LOG_LEVEL}"
+      logging_to_cloud_watch_enabled = ${CLOUDWATCH_ENABLED}
+      logging_to_sentry_enabled = ${SENTRY_ENABLED}
+
+      [cloudwatch]
+      aws_access_id = ""
+      aws_secret_key = ""
+      aws_session_token = ""
+      aws_region = ""
+      log_group = ""
+      stream_name = ""
+      debug = ${CLOUDWATCH_DEBUG}
+
+      [metrics]
+      namespace = ""
+
+      [sentry]
+      dsn = ""
+      environment = "${ENV_NAME}"
+
 parameters:
 # cache-writer
 - description: Env Name
